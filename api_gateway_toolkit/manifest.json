@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "API Gateway Developer Toolkit",
+  "version": "1.0.0",
+  "description": "Local-first tools for API gateway, certificates, JWTs, JSON, headers.",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "action": {"default_title": "Open Developer Toolkit"},
+  "background": {"service_worker": "background.js"},
+  "options_page": "dashboard.html"
+}
