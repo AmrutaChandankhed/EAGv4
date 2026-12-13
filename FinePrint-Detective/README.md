@@ -33,4 +33,4 @@ Add your Anthropic API key to `backend/.env` as `CLAUDE_API_KEY`, restart the ba
 - This tool is informational, not legal advice.
 
 ## Current implementation status
-This starter version includes a popup UI, backend model calls, JSON schema validation and one retry. Streaming and benchmark automation are planned next.
+This starter version includes a popup UI, backend model calls, JSON schema validation and one retry,streaming and benchmark automation
