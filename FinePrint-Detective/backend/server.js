@@ -426,6 +426,7 @@ app.post("/benchmark", async (req, res) => {
     let totalLatencyMs = 0;
     let totalCostUsd = 0;
     let costAvailable = true;
+    let costedTasks = 0;
 
     for (const task of benchmarkTasks) {
       const startedAt = Date.now();
@@ -438,8 +439,13 @@ app.post("/benchmark", async (req, res) => {
         if (result.jsonParseable) validJsonTasks++;
 
         const cost = getCost(model, result.usage);
-        if (cost === null) costAvailable = false;
-        else totalCostUsd += cost;
+
+        if (cost === null) {
+          costAvailable = false;
+        } else {
+          totalCostUsd += cost;
+          costedTasks++;
+        }
 
         taskResults.push({
           id: task.id,
@@ -452,7 +458,7 @@ app.post("/benchmark", async (req, res) => {
         });
       } catch (error) {
         totalLatencyMs += Date.now() - startedAt;
-        costAvailable = false;
+        //costAvailable = false;
         taskResults.push({
           id: task.id,
           name: task.name,
@@ -473,7 +479,15 @@ app.post("/benchmark", async (req, res) => {
       validJsonTasks,
       validJsonRate: Number((validJsonTasks / benchmarkTasks.length * 100).toFixed(1)),
       averageLatencyMs: Math.round(totalLatencyMs / benchmarkTasks.length),
-      totalCostUsd: costAvailable ? Number(totalCostUsd.toFixed(8)) : null,
+      totalCostUsd: costAvailable && costedTasks > 0
+        ? Number(totalCostUsd.toFixed(8))
+        : null,
+
+      costStatus: !costAvailable
+        ? "Configure rates"
+        : costedTasks === 0
+          ? "No successful API calls"
+          : "Available",
       tasks: taskResults
     };
   }
