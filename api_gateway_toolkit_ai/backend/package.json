@@ -1,0 +1,18 @@
+{
+  "name": "api-gateway-toolkit-ai-backend",
+  "version": "1.0.0",
+  "description": "Streaming Gemini & Claude backend with JSON schema validation and benchmarking for API Gateway Developer Toolkit",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.68.0",
+    "@google/genai": "^1.30.0",
+    "ajv": "^8.17.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0"
+  }
+}

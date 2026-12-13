@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API Gateway Developer Toolkit (AI Edition)</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div><div class="eyebrow">LOCAL-FIRST + STREAMING AI • API / CLOUD ENGINEERING</div><h1>Developer Toolkit</h1><p>Certificates, tokens, payloads, headers, and streaming AI gateway diagnostics.</p></div><span class="local">● Local + localhost:3001</span></header>
+<nav id="tabs">
+<button class="active" data-tab="cert">Cert</button><button data-tab="jwt">JWT</button><button data-tab="base64">Base64 / URL</button><button data-tab="json">JSON</button><button data-tab="time">Time</button><button data-tab="headers">Headers</button><button data-tab="commands">OpenSSL / Keytool</button><button data-tab="ai">AI Assistant</button>
+</nav>
+<main>
+<section id="cert" class="panel active">
+<h2>Certificate decoder & chain checker</h2><p class="hint">Paste PEM certificates in leaf-to-root order. Signature checks use the issuer public key where the browser supports the certificate algorithm. Add a trusted root explicitly; this tool does not silently use the operating system trust store.</p>
+<textarea id="certInput" rows="9" placeholder="-----BEGIN CERTIFICATE-----&#10;..."></textarea>
+<textarea id="rootInput" rows="4" placeholder="Optional trusted root CA PEM (or include root at end of chain)"></textarea>
+<div class="actions"><button id="certCheck">Decode & check chain</button><button class="secondary" id="certClear">Clear</button></div><div id="certOut" class="output"></div>
+</section>
+<section id="jwt" class="panel">
+<h2>JWT inspector</h2><textarea id="jwtInput" rows="5" placeholder="Paste JWT"></textarea>
+<div class="grid2"><label>HMAC secret (optional)<input id="jwtSecret" type="password" placeholder="Secret used for HS256/384/512"></label><label>Clock skew (seconds)<input id="jwtSkew" type="number" value="0"></label></div>
+<div class="actions"><button id="jwtDecode">Decode & verify</button><button class="secondary" id="jwtClear">Clear</button></div><div id="jwtOut" class="output"></div>
+</section>
+<section id="base64" class="panel">
+<h2>Base64 / Base64URL / URL</h2><textarea id="b64Input" rows="5" placeholder="Paste text, Base64, Base64URL, URL, JWT or Basic auth value"></textarea>
+<div class="actions"><button id="b64Auto">Auto-detect</button><button id="b64Enc">Encode Base64</button><button id="b64UrlEnc">Encode Base64URL</button><button id="urlEnc">URL encode</button><button id="urlDec">URL decode</button></div><div id="b64Out" class="output"></div>
+</section>
+<section id="json" class="panel">
+<h2>JSON workbench</h2><textarea id="jsonInput" rows="12" placeholder='{"hello":"world"}'></textarea>
+<div class="actions"><button id="jsonValidate">Validate</button><button id="jsonFormat">Format</button><button id="jsonMin">Minify</button><button id="jsonSort">Sort keys</button><button id="jsonFix">Fix common issues</button><button id="jsonEscape">Escape</button><button id="jsonUnescape">Unescape</button><button class="secondary" id="jsonUndo">Undo</button></div><div id="jsonOut" class="output"></div>
+</section>
+<section id="time" class="panel">
+<h2>Timestamp converter</h2><label>Epoch value or date<input id="timeInput" placeholder="e.g. 1735689600 or 2025-01-01T00:00:00Z"></label>
+<div class="actions"><button id="timeConvert">Convert</button><button class="secondary" id="timeNow">Use now</button></div><div id="timeOut" class="output"></div>
+<hr><h3>Date to epoch</h3><label>Date/time<input id="dateInput" type="datetime-local"></label><button id="dateConvert">Convert to epoch</button><div id="dateOut" class="output"></div>
+</section>
+<section id="headers" class="panel">
+<h2>API header builder</h2><p class="hint">Select presets, edit values, then export in your preferred format.</p>
+<div class="actions"><select id="headerPreset"><option value="">Add a common header…</option></select><button id="addHeader">Add header</button><select id="headerFormat"><option value="raw">Raw headers</option><option value="curl">curl</option><option value="fetch">fetch</option><option value="apigee">Apigee AssignMessage XML</option><option value="kong">Kong request-transformer (decK)</option></select><button id="exportHeaders">Generate</button></div>
+<div id="headerRows"></div><div id="headerOut" class="output"></div>
+</section>
+<section id="commands" class="panel">
+<h2>OpenSSL & Keytool command generator</h2>
+<div class="grid2"><label>Task<select id="cmdTask"><option value="inspect">Inspect certificate</option><option value="verify">Verify certificate chain</option><option value="pkcs12">Create PKCS12 from key + cert</option><option value="pemjks">Import PKCS12 into JKS</option><option value="list">List keystore entries</option><option value="export">Export certificate from keystore</option><option value="csr">Generate private key + CSR</option><option value="checkkey">Check private key</option><option value="convert">Convert DER to PEM</option><option value="fingerprint">Certificate fingerprint</option></select></label><label>Alias<input id="cmdAlias" value="gateway-cert"></label><label>Certificate file<input id="cmdCert" value="server.crt"></label><label>Private key file<input id="cmdKey" value="server.key"></label><label>Keystore file<input id="cmdStore" value="keystore.jks"></label><label>CA bundle<input id="cmdCa" value="ca-chain.pem"></label><label>Output file<input id="cmdOut" value="output.p12"></label><label>Store type<select id="cmdType"><option>JKS</option><option>PKCS12</option></select></label></div>
+<div class="actions"><button id="makeCmd">Generate command</button></div><div id="cmdOutput" class="output code"></div><p class="hint">Commands are templates. Review paths, passwords, key algorithms and environment-specific requirements before running. Password placeholders are intentional.</p>
+</section>
+<section id="ai" class="panel">
+<h2>AI Gateway Diagnostics (Streaming + JSON Schema)</h2>
+<p class="hint">Paste a gateway error log, JWT payload, TLS chain output, CORS failure, or JSON issue. Replies stream live, validate against a strict JSON schema, and retry once with the validation error if validation fails.</p>
+<div class="grid2">
+<label>AI Model<select id="aiModel"><option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option><option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite</option><option value="claude-haiku-4-5">Claude Haiku 4.5</option></select></label>
+<label>Sample Scenario<select id="aiPreset"><option value="">Choose a sample input…</option><option value="jwt">JWT exp in milliseconds (401)</option><option value="tls">TLS expired intermediate cert</option><option value="cors">CORS preflight missing header</option><option value="timeout">Apigee 504 upstream timeout</option></select></label>
+</div>
+<textarea id="aiInput" rows="6" placeholder="Paste API gateway log, JWT claims, TLS cert output, CORS headers, or malformed JSON..."></textarea>
+<label class="checkbox-row"><input id="aiSimulateFail" type="checkbox"><span>Test mode: corrupt 1st reply to verify schema validation &amp; single retry in UI</span></label>
+<div class="actions"><button id="aiAnalyzeBtn">Analyze with streaming →</button><button class="secondary" id="aiClearBtn">Clear</button></div>
+<div id="aiStatus" class="hint" role="status" aria-live="polite"></div>
+<div id="aiStreamWrap" class="hidden"><h3>Live Streaming Output</h3><pre id="aiStreamOut" class="stream-box"></pre></div>
+<div id="aiResultWrap" class="hidden"><h3>Validated Schema Result</h3><div id="aiResultCards"></div></div>
+<hr>
+<h3>Baseline 10-Task Model Benchmark</h3>
+<p class="hint">Runs the 10 API Gateway Engineering tasks across two models and records success rate, valid-JSON rate, average latency, and API cost.</p>
+<div class="actions"><button id="aiBenchmarkBtn">Run 10-task benchmark</button></div>
+<div id="aiBenchmarkStatus" class="hint" role="status" aria-live="polite"></div>
+<div id="aiBenchmarkOut" class="hidden"></div>
+</section>
+<footer>Version 2.0 • Local tools run offline; AI Assistant streams via http://localhost:3001. Avoid pasting production secrets.</footer>
+</main><script src="app.js"></script>
+</body></html>

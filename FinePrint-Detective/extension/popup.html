@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FinePrint Detective</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+
+<body>
+  <main class="container">
+    <header>
+      <div class="logo">🔎</div>
+      <div>
+        <h1>FinePrint Detective</h1>
+        <p>Understand before you agree.</p>
+      </div>
+    </header>
+
+    <label for="model">AI model</label>
+    <select id="model">
+      <option value="gemini">Gemini Flash</option>
+      <option value="claude">Claude Haiku</option>
+    </select>
+
+    <label for="agreement">Agreement or policy text</label>
+    <textarea id="agreement"
+      placeholder="Paste subscription terms, cancellation policies, hotel conditions or other agreement text..."></textarea>
+    <p class="hint">Use fictional or non-sensitive text. Avoid personal or confidential documents.</p>
+
+    <button id="analyzeBtn">Analyze agreement →</button>
+    <p id="status" role="status" aria-live="polite"></p>
+
+    <section id="streamSection" class="hidden">
+      <h2>Live model response</h2>
+      <pre id="streamOutput"></pre>
+    </section>
+
+    <section id="result" class="hidden">
+      <h2>Analysis results</h2>
+      <div id="resultContent"></div>
+    </section>
+
+    <section class="benchmark-section">
+      <h2>Model evaluation</h2>
+      <p class="hint">Run the same 10 fictional policy tasks against both models. This can take a few minutes.</p>
+      <button id="benchmarkBtn" class="secondary">Run 10-task benchmark</button>
+      <p id="benchmarkStatus" role="status" aria-live="polite"></p>
+      <div id="benchmarkResults" class="hidden"></div>
+    </section>
+
+    <footer>AI-generated analysis can be wrong. Verify important conditions against the original agreement.</footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+
+</html>

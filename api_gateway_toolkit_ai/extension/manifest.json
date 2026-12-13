@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "API Gateway Developer Toolkit (AI Edition)",
+  "version": "2.0.0",
+  "description": "Local-first API gateway tools with streaming Gemini/Claude AI diagnostics, JSON schema validation, and benchmarking.",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": [
+    "<all_urls>",
+    "http://localhost:3001/*"
+  ],
+  "action": {
+    "default_title": "Open Developer Toolkit (AI Edition)"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_page": "dashboard.html"
+}
