@@ -91,7 +91,7 @@ analyzeBtn.addEventListener("click", async () => {
 
 benchmarkBtn.addEventListener("click", async () => {
   setBenchmarkBusy(true);
-  benchmarkStatus.textContent = "Running 10 tasks against Gemini and Claude. Please keep this window open...";
+  benchmarkStatus.textContent = "Running 10 tasks against Gemini and OpenRouter. Please keep this window open...";
   benchmarkResults.classList.add("hidden");
   benchmarkResults.replaceChildren();
 
@@ -167,18 +167,20 @@ function displayBenchmark(data) {
   const table = document.createElement("table");
   table.className = "benchmark-table";
   const header = document.createElement("tr");
-  ["Metric", "Gemini", "Claude"].forEach(label => addTextElement(header, "th", label));
+  ["Metric", "Gemini", "OpenRouter"].forEach(label => addTextElement(header, "th", label));
   table.appendChild(header);
 
   const gemini = data.models.gemini;
-  const claude = data.models.claude;
+  const openrouter = data.models.openrouter;
 
   const rows = [
-    ["Model", gemini.modelId, claude.modelId],
-    ["Successful tasks", `${gemini.successfulTasks}/${data.taskCount}`, `${claude.successfulTasks}/${data.taskCount}`],
-    ["Valid JSON rate", `${gemini.validJsonRate}%`, `${claude.validJsonRate}%`],
-    ["Average latency", `${(gemini.averageLatencyMs / 1000).toFixed(2)} s`, `${(claude.averageLatencyMs / 1000).toFixed(2)} s`],
-    ["Total API cost", formatCost(gemini.totalCostUsd), formatCost(claude.totalCostUsd)]
+    ["Model", gemini.modelId, openrouter.modelId],
+    ["Successful tasks", `${gemini.successfulTasks}/${data.taskCount}`, `${openrouter.successfulTasks}/${data.taskCount}`],
+    ["Valid JSON rate", `${gemini.validJsonRate}%`, `${openrouter.validJsonRate}%`],
+    ["Average latency", `${(gemini.averageLatencyMs / 1000).toFixed(2)} s`, `${(openrouter.averageLatencyMs / 1000).toFixed(2)} s`],
+    ["Total API cost",
+      formatCost(gemini.totalCostUsd, gemini.costStatus),
+      formatCost(openrouter.totalCostUsd, openrouter.costStatus)]
   ];
 
   rows.forEach(row => {
@@ -196,10 +198,10 @@ function displayBenchmark(data) {
 
   const details = document.createElement("details");
   addTextElement(details, "summary", "View individual task results");
-  for (const key of ["gemini", "claude"]) {
+  for (const key of ["gemini", "openrouter"]) {
     const modelBlock = document.createElement("div");
     modelBlock.className = "result-card";
-    addTextElement(modelBlock, "h3", key === "gemini" ? "Gemini tasks" : "Claude tasks");
+    addTextElement(modelBlock, "h3", key === "gemini" ? "Gemini tasks" : "OpenRouter tasks");
     data.models[key].tasks.forEach(task => {
       const line = `${task.id} – ${task.name}: ${task.success ? "PASS" : "FAIL"}; JSON: ${task.validJson ? "valid" : "invalid"}; ${(task.latencyMs / 1000).toFixed(2)} s` +
         (task.error ? `; ${task.error}` : "");
@@ -210,6 +212,12 @@ function displayBenchmark(data) {
   benchmarkResults.appendChild(details);
 }
 
-function formatCost(value) {
-  return value === null ? "Configure rates" : `$${value.toFixed(6)}`;
+function formatCost(value, status) {
+  if (value !== null) return `$${value.toFixed(6)}`;
+
+  if (status === "No successful API calls") {
+    return "Unavailable (API error)";
+  }
+
+  return "Configure rates";
 }

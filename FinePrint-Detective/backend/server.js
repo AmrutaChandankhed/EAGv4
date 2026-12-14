@@ -4,7 +4,8 @@ const express = require("express");
 const cors = require("cors");
 const Ajv = require("ajv");
 const { GoogleGenAI } = require("@google/genai");
-const Anthropic = require("@anthropic-ai/sdk");
+const fs = require("fs");
+const path = require("path");
 
 const app = express();
 const ajv = new Ajv({ allErrors: true });
@@ -13,15 +14,25 @@ app.use(cors());
 app.use(express.json({ limit: "100kb" }));
 
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-const CLAUDE_MODEL = process.env.CLAUDE_MODEL || "claude-haiku-4-5";
+// Free OpenRouter models end in ":free". See openrouter.ai/models (filter by price: free).
+// Comma-separated list, tried in order: if a model is busy or no longer free,
+// the next one is used (at most 3, to save the free daily request limit).
+const OPENROUTER_MODELS = (
+  process.env.OPENROUTER_MODEL ||
+    "nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,z-ai/glm-5.3:free"
+)
+  .split(",")
+  .map(id => id.trim())
+  .filter(Boolean)
+  .slice(0, 3);
+const OPENROUTER_MODEL = OPENROUTER_MODELS.join(", ");
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "";
 
 const gemini = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
   : null;
 
-const claude = process.env.CLAUDE_API_KEY
-  ? new Anthropic({ apiKey: process.env.CLAUDE_API_KEY })
-  : null;
+const openrouter = Boolean(OPENROUTER_API_KEY);
 
 // Both providers are asked to produce this same JSON structure.
 const schema = {
@@ -183,74 +194,158 @@ async function callGemini(agreement, validationError, onChunk) {
   };
 }
 
-async function callClaude(agreement, validationError, onChunk) {
-  if (!claude) {
-    throw new Error("CLAUDE_API_KEY is not configured in backend/.env.");
-  }
+// Free models may wrap JSON in Markdown fences despite instructions; strip them.
+function stripCodeFences(text) {
+  const match = text.trim().match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return match ? match[1] : text.trim();
+}
 
-  const stream = claude.messages.stream({
-    model: CLAUDE_MODEL,
-    max_tokens: 2000,
-    system: systemPrompt,
-    messages: [{
-      role: "user",
-      content: makePrompt(agreement, validationError)
-    }],
-    tools: [{
-      name: "submit_agreement_analysis",
-      description: "Return the agreement analysis using the required schema.",
-      input_schema: schema
-    }],
-    tool_choice: {
-      type: "tool",
-      name: "submit_agreement_analysis"
-    }
+// Errors worth trying the next model for: busy (429), no longer free / not found (404),
+// or provider temporarily down (502/503).
+const OPENROUTER_FALLBACK_STATUSES = new Set([404, 429, 502, 503]);
+
+async function callOpenRouterModel(modelId, agreement, validationError, onChunk) {
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+      "X-Title": "FinePrint Detective"
+    },
+    body: JSON.stringify({
+      model: modelId,
+      max_tokens: 2000,
+      temperature: 0.2,
+      stream: true,
+      messages: [
+        {
+          role: "system",
+          content: `${systemPrompt}\nJSON schema:\n${JSON.stringify(schema)}`
+        },
+        { role: "user", content: makePrompt(agreement, validationError) }
+      ]
+    })
   });
 
-  let partialJson = "";
+  if (!response.ok) {
+    const body = await response.text();
+    const error = new Error(`OpenRouter API error ${response.status} (${modelId}): ${body.slice(0, 300)}`);
+    error.canFallback = OPENROUTER_FALLBACK_STATUSES.has(response.status);
+    throw error;
+  }
 
-  for await (const event of stream) {
-    if (
-      event.type === "content_block_delta" &&
-      event.delta?.type === "input_json_delta"
-    ) {
-      const piece = event.delta.partial_json || "";
-      partialJson += piece;
-      if (piece) onChunk?.(piece);
+  let raw = "";
+  let usage = null;
+  let modelUsed = modelId;
+  let buffer = "";
+  const decoder = new TextDecoder();
+
+  // Server-Sent Events: "data: {...}" lines, ending with "data: [DONE]".
+  // Lines starting with ":" are keep-alive comments and are skipped.
+  for await (const bytes of response.body) {
+    buffer += decoder.decode(bytes, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const data = trimmed.slice(5).trim();
+      if (data === "[DONE]") continue;
+
+      const chunk = JSON.parse(data);
+      if (chunk.error) {
+        const error = new Error(`OpenRouter error (${modelId}): ${chunk.error.message || "unknown"}`);
+        // Only switch models if nothing has been streamed to the popup yet.
+        error.canFallback = raw === "";
+        throw error;
+      }
+      const piece = chunk.choices?.[0]?.delta?.content || "";
+      if (piece) {
+        raw += piece;
+        onChunk?.(piece);
+      }
+      if (chunk.usage) usage = chunk.usage;
+      if (chunk.model) modelUsed = chunk.model;
     }
   }
 
-  const message = await stream.finalMessage();
-  const toolResult = message.content.find(item => item.type === "tool_use");
-
-  if (!toolResult) {
-    throw new Error("Claude did not return the expected structured result.");
-  }
-
-  // The completed tool input is authoritative; partial JSON is used for live display.
   return {
-    raw: JSON.stringify(toolResult.input),
+    raw: stripCodeFences(raw),
+    modelUsed,
     usage: {
-      inputTokens: message.usage?.input_tokens || 0,
-      outputTokens: message.usage?.output_tokens || 0
+      inputTokens: usage?.prompt_tokens || 0,
+      outputTokens: usage?.completion_tokens || 0
     }
   };
+}
+
+// Try each configured model in order; move on when one is busy or no longer free.
+async function callOpenRouter(agreement, validationError, onChunk) {
+  if (!openrouter) {
+    throw new Error("OPENROUTER_API_KEY is not configured in backend/.env.");
+  }
+
+  const failures = [];
+  for (const modelId of OPENROUTER_MODELS) {
+    try {
+      return await callOpenRouterModel(modelId, agreement, validationError, onChunk);
+    } catch (error) {
+      if (!error.canFallback) throw error;
+      console.warn(`OpenRouter: ${modelId} unavailable, trying next model.`);
+      failures.push(error.message);
+    }
+  }
+
+  throw new Error(
+    `All OpenRouter models are busy or unavailable. Try again in a minute.\n${failures.join("\n")}`
+  );
 }
 
 function callProvider(model, agreement, validationError, onChunk) {
   if (model === "gemini") {
     return callGemini(agreement, validationError, onChunk);
   }
-  if (model === "claude") {
-    return callClaude(agreement, validationError, onChunk);
+  if (model === "openrouter") {
+    return callOpenRouter(agreement, validationError, onChunk);
   }
   throw new Error("Unsupported model.");
+}
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// Temporary provider problems (overloaded, network drop, stream cut off) are not
+// JSON/schema failures. They get one extra try after a short wait; this is
+// separate from the single validation retry.
+const PROVIDER_RETRY_DELAY_MS = 2000;
+
+function isTransientProviderError(error) {
+  const status = Number(error?.status || error?.code);
+  if ([429, 500, 502, 503, 504].includes(status)) return true;
+  return /fetch failed|ECONNRESET|ETIMEDOUT|socket hang up|Incomplete JSON|high demand|UNAVAILABLE|overloaded|busy or unavailable|\b50[0234]\b|\b429\b/i
+    .test(error?.message || "");
+}
+
+async function callProviderWithRetry(model, agreement, validationError, onChunk, onEvent) {
+  try {
+    return await callProvider(model, agreement, validationError, onChunk);
+  } catch (error) {
+    if (!isTransientProviderError(error)) throw error;
+    console.warn(`${model}: temporary provider error, retrying in ${PROVIDER_RETRY_DELAY_MS / 1000}s: ${error.message.slice(0, 120)}`);
+    onEvent?.({
+      type: "retry",
+      message: `The model service had a temporary problem. Trying again in ${PROVIDER_RETRY_DELAY_MS / 1000} seconds...`
+    });
+    await sleep(PROVIDER_RETRY_DELAY_MS);
+    return callProvider(model, agreement, validationError, onChunk);
+  }
 }
 
 async function runValidatedAnalysis(model, agreement, onEvent) {
   let validationError = "";
   let lastJsonParseable = false;
   let attempts = 0;
+  let modelUsed = "";
   const usage = { inputTokens: 0, outputTokens: 0 };
   const startedAt = Date.now();
 
@@ -259,19 +354,21 @@ async function runValidatedAnalysis(model, agreement, onEvent) {
     let raw = "";
 
     try {
-      const result = await callProvider(
+      const result = await callProviderWithRetry(
         model,
         agreement,
         validationError,
         piece => {
           raw += piece;
           onEvent?.({ type: "token", attempt, text: piece });
-        }
+        },
+        onEvent
       );
 
       addUsage(usage, result.usage);
+      modelUsed = result.modelUsed || modelUsed;
 
-      // Claude's completed tool input is returned as JSON; Gemini returns JSON text.
+      // Both providers return JSON text.
       raw = result.raw;
       if (attempt === 1 && agreement.includes("[TEST_RETRY]")) {
         raw = '{"summary":"Forced incomplete reply missing required fields"}';
@@ -285,6 +382,7 @@ async function runValidatedAnalysis(model, agreement, onEvent) {
           attempts,
           jsonParseable: true,
           usage,
+          modelUsed,
           latencyMs: Date.now() - startedAt
         };
       } catch (error) {
@@ -324,7 +422,7 @@ async function runValidatedAnalysis(model, agreement, onEvent) {
 }
 
 function getCost(model, usage) {
-  const prefix = model === "gemini" ? "GEMINI" : "CLAUDE";
+  const prefix = model === "gemini" ? "GEMINI" : "OPENROUTER";
   const inputRate = process.env[`${prefix}_INPUT_USD_PER_MILLION`];
   const outputRate = process.env[`${prefix}_OUTPUT_USD_PER_MILLION`];
 
@@ -345,7 +443,7 @@ function getCost(model, usage) {
 }
 
 function modelName(model) {
-  return model === "gemini" ? GEMINI_MODEL : CLAUDE_MODEL;
+  return model === "gemini" ? GEMINI_MODEL : OPENROUTER_MODEL;
 }
 
 app.get("/health", (_req, res) => {
@@ -353,7 +451,7 @@ app.get("/health", (_req, res) => {
     status: "FinePrint Detective backend running",
     models: {
       gemini: { configured: Boolean(gemini), model: GEMINI_MODEL },
-      claude: { configured: Boolean(claude), model: CLAUDE_MODEL }
+      openrouter: { configured: openrouter, model: OPENROUTER_MODEL }
     }
   });
 });
@@ -368,7 +466,7 @@ app.post("/analyze", async (req, res) => {
     });
   }
 
-  if (!["gemini", "claude"].includes(model)) {
+  if (!["gemini", "openrouter"].includes(model)) {
     return res.status(400).json({ error: "Unsupported model." });
   }
 
@@ -398,7 +496,8 @@ app.post("/analyze", async (req, res) => {
     send({
       type: "complete",
       model,
-      modelId: modelName(model),
+      // For OpenRouter, show the model that actually answered (after any fallback).
+      modelId: result.modelUsed || modelName(model),
       attempts: result.attempts,
       latencyMs: result.latencyMs,
       analysis: result.analysis
@@ -411,8 +510,75 @@ app.post("/analyze", async (req, res) => {
   }
 });
 
+// Benchmark results are written here (repository root) so they can be committed.
+const RESULTS_FILE = path.join(__dirname, "..", "benchmark-results.md");
+
+// Pause between OpenRouter tasks to stay under the free limit (~20 requests/minute).
+const OPENROUTER_TASK_DELAY_MS = 3000;
+
+
+function formatCostCell(m) {
+  if (m.totalCostUsd !== null) return `$${m.totalCostUsd.toFixed(6)}`;
+  return m.costStatus === "No successful API calls" ? "Unavailable (API error)" : "Rates not configured";
+}
+
+function escapeCell(text) {
+  return String(text ?? "").replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
+}
+
+function buildResultsMarkdown(report) {
+  const keys = Object.keys(report.models);
+  const models = keys.map(key => report.models[key]);
+  const labels = keys.map(key => (key === "gemini" ? "Gemini" : "OpenRouter (free)"));
+  const row = cells => `| ${cells.join(" | ")} |`;
+
+  const lines = [
+    "# FinePrint Detective: Benchmark Results",
+    "",
+    `Generated: ${report.generatedAt}  `,
+    `Tasks per model: ${report.taskCount}`,
+    "",
+    "## Summary",
+    "",
+    row(["Metric", ...labels]),
+    row(["---", ...labels.map(() => "---")]),
+    row(["Model", ...models.map(m => `\`${m.modelId}\``)]),
+    row(["Success (passed schema)", ...models.map(m => `${m.successfulTasks}/${report.taskCount} (${m.successRate}%)`)]),
+    row(["Valid-JSON rate", ...models.map(m => `${m.validJsonRate}%`)]),
+    row(["Average latency", ...models.map(m => `${(m.averageLatencyMs / 1000).toFixed(2)} s`)]),
+    row(["Total cost", ...models.map(formatCostCell)]),
+    "",
+    "- **Success**: the reply passed JSON-schema validation (after at most one retry that includes the validation error).",
+    "- **Valid-JSON rate**: the final reply was parseable JSON, even if it did not satisfy the schema.",
+    "- **Latency**: wall-clock time per task, including a retry if one was needed.",
+    "- **Cost**: tokens × the per-million-token rates in `backend/.env`. OpenRouter `:free` models cost $0.",
+    ""
+  ];
+
+  keys.forEach((key, i) => {
+    lines.push(`## ${labels[i]}: per-task results`, "");
+    lines.push(row(["Task", "Name", "Result", "Valid JSON", "Attempts", "Latency", "Model used", "Error"]));
+    lines.push(row(["---", "---", "---", "---", "---", "---", "---", "---"]));
+    for (const t of report.models[key].tasks) {
+      lines.push(row([
+        t.id,
+        escapeCell(t.name),
+        t.success ? "PASS" : "FAIL",
+        t.validJson ? "yes" : "no",
+        t.attempts,
+        `${(t.latencyMs / 1000).toFixed(2)} s`,
+        escapeCell(t.modelUsed || report.models[key].modelId),
+        escapeCell(t.error ? t.error.slice(0, 160) : "")
+      ]));
+    }
+    lines.push("");
+  });
+
+  return lines.join("\n");
+}
+
 app.post("/benchmark", async (req, res) => {
-  const requestedModels = ["gemini", "claude"];
+  const requestedModels = ["gemini", "openrouter"];
   const report = {
     taskCount: benchmarkTasks.length,
     generatedAt: new Date().toISOString(),
@@ -428,7 +594,8 @@ app.post("/benchmark", async (req, res) => {
     let costAvailable = true;
     let costedTasks = 0;
 
-    for (const task of benchmarkTasks) {
+    for (const [index, task] of benchmarkTasks.entries()) {
+      if (model === "openrouter" && index > 0) await sleep(OPENROUTER_TASK_DELAY_MS);
       const startedAt = Date.now();
       try {
         const result = await runValidatedAnalysis(model, task.agreement);
@@ -454,6 +621,7 @@ app.post("/benchmark", async (req, res) => {
           validJson: result.jsonParseable,
           attempts: result.attempts,
           latencyMs,
+          modelUsed: result.modelUsed || null,
           error: result.success ? null : result.error
         });
       } catch (error) {
@@ -473,7 +641,7 @@ app.post("/benchmark", async (req, res) => {
 
     report.models[model] = {
       modelId: modelName(model),
-      configured: model === "gemini" ? Boolean(gemini) : Boolean(claude),
+      configured: model === "gemini" ? Boolean(gemini) : openrouter,
       successfulTasks,
       successRate: Number((successfulTasks / benchmarkTasks.length * 100).toFixed(1)),
       validJsonTasks,
@@ -492,6 +660,15 @@ app.post("/benchmark", async (req, res) => {
     };
   }
 
+  try {
+    fs.writeFileSync(RESULTS_FILE, buildResultsMarkdown(report), "utf8");
+    report.savedTo = "benchmark-results.md";
+    console.log(`Benchmark results saved to ${RESULTS_FILE}`);
+  } catch (error) {
+    console.error("Could not save benchmark results:", error);
+    report.saveError = error.message;
+  }
+
   res.json(report);
 });
 
@@ -499,5 +676,5 @@ const port = Number(process.env.PORT) || 3000;
 app.listen(port, () => {
   console.log(`FinePrint Detective backend running on port ${port}`);
   console.log(`Gemini model: ${GEMINI_MODEL} (${gemini ? "configured" : "not configured"})`);
-  console.log(`Claude model: ${CLAUDE_MODEL} (${claude ? "configured" : "not configured"})`);
+  console.log(`OpenRouter model: ${OPENROUTER_MODEL} (${openrouter ? "configured" : "not configured"})`);
 });

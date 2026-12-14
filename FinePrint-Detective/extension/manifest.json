@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "FinePrint Detective",
   "version": "1.1.0",
-  "description": "Analyze agreement text with streaming Gemini and Claude responses.",
+  "description": "Analyze agreement text with streaming Gemini and OpenRouter responses.",
   "permissions": [
     "activeTab"
   ],
