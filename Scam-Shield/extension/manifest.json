@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Scam Shield",
+  "version": "1.0.0",
+  "description": "An AI agent that checks whether the email or message you are reading is a scam, and shows every step of its reasoning.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Scam Shield: is this message a scam?"
+  },
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["http://localhost:8000/*"]
+}

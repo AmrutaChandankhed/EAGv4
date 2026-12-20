@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Scam Shield</title>
+  <style>
+    body { width: 440px; margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+           font-size: 13px; color: #1f2933; background: #f7f8fa; }
+    header { background: #12355b; color: #fff; padding: 12px 16px; }
+    header h1 { margin: 0; font-size: 17px; }
+    header p { margin: 2px 0 0; font-size: 12px; opacity: 0.8; }
+    main { padding: 12px 16px 16px; }
+
+    textarea { width: 100%; box-sizing: border-box; height: 54px; padding: 8px; font: inherit;
+               border: 1px solid #c8ced6; border-radius: 6px; resize: vertical; }
+    .examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+    .examples button { background: #e8eef6; border: none; border-radius: 12px; padding: 4px 10px;
+                       font-size: 11px; color: #12355b; cursor: pointer; }
+    #check { width: 100%; padding: 10px; border: none; border-radius: 6px; background: #d93025;
+             color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+    #check:disabled { background: #9aa5b1; cursor: wait; }
+    .demo-links { margin-top: 8px; font-size: 11px; color: #52606d; }
+    .demo-links a { color: #12355b; }
+
+    #timeline { margin-top: 14px; }
+    .status { color: #52606d; font-style: italic; margin: 6px 0; }
+    .card { background: #fff; border: 1px solid #e1e5ea; border-left: 4px solid #4a90d9;
+            border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
+    .card.tool-error { border-left-color: #f0a500; }
+    .card.retry { border-left-color: #f0a500; background: #fffaf0; }
+    .card.error { border-left-color: #d93025; background: #fdecea; }
+    .step-title { font-size: 11px; font-weight: 700; color: #52606d; text-transform: uppercase; letter-spacing: 0.04em; }
+    .thought { margin: 4px 0; }
+    .call { font-family: Consolas, monospace; font-size: 12px; background: #f1f4f8; padding: 4px 6px;
+            border-radius: 4px; word-break: break-all; }
+    details { margin-top: 4px; }
+    summary { cursor: pointer; color: #12355b; font-size: 12px; }
+    pre { margin: 4px 0 0; max-height: 180px; overflow: auto; background: #f1f4f8; padding: 6px;
+          border-radius: 4px; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
+
+    .answer { border-radius: 8px; padding: 12px; margin-top: 4px; white-space: pre-wrap; line-height: 1.5;
+              background: #fff; border: 2px solid #9aa5b1; }
+    .answer.scam { border-color: #d93025; background: #fdecea; }
+    .answer.suspicious { border-color: #f0a500; background: #fff8e6; }
+    .answer.safe { border-color: #1e8e3e; background: #e6f4ea; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🛡️ Scam Shield</h1>
+    <p>Is this email or message a scam? Watch the agent investigate.</p>
+  </header>
+  <main>
+    <textarea id="query">Is this message genuine? Should I click the link?</textarea>
+    <div class="examples">
+      <button>Is this message genuine? Should I click the link?</button>
+      <button>Where does this link really go, and how old is that website?</button>
+      <button>Is this security alert real or phishing?</button>
+    </div>
+    <button id="check">Check this message</button>
+    <div class="demo-links">
+      Tip: select the message text first (e.g. on WhatsApp Web).
+      Demo pages: <a href="#" id="demo-scam">scam email</a> · <a href="#" id="demo-safe">genuine email</a>
+    </div>
+    <div id="timeline"></div>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
