@@ -1,0 +1,14 @@
+From: "GitHub" <noreply@github.com>
+Subject: [GitHub] A new SSH key was added to your account
+
+Hi there,
+
+A new SSH authentication key was added to your account.
+If you did this, you can ignore this email.
+
+If you did not add this key, remove it immediately and review your security settings:
+https://github.com/settings/keys
+https://github.com/settings/security
+
+Thanks,
+The GitHub Team

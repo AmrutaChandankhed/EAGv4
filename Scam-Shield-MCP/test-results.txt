@@ -1,0 +1,47 @@
+============================= test session starts =============================
+platform win32 -- Python 3.13.6, pytest-9.2.0, pluggy-1.7.0 -- ~\EAGv4\Scam-Shield-MCP\.venv\Scripts\python.exe
+rootdir: ~\EAGv4\Scam-Shield-MCP
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0, platformdirs-4.16.0
+collecting ... collected 37 items
+
+tests/test_server.py::test_all_tools_are_discoverable_with_safety_hints PASSED [  2%]
+tests/test_server.py::test_crud_round_trip PASSED                        [  5%]
+tests/test_server.py::test_ids_keep_counting_after_a_delete PASSED       [  8%]
+tests/test_server.py::test_reader_cannot_change_anything PASSED          [ 10%]
+tests/test_server.py::test_reader_may_still_read PASSED                  [ 13%]
+tests/test_server.py::test_tokens_decide_the_role PASSED                 [ 16%]
+tests/test_server.py::test_http_requests_without_a_valid_token_get_401 PASSED [ 18%]
+tests/test_server.py::test_declined_delete_keeps_the_case PASSED         [ 21%]
+tests/test_server.py::test_missing_case_says_what_to_do PASSED           [ 24%]
+tests/test_server.py::test_strange_case_ids_are_refused[../../.env] PASSED [ 27%]
+tests/test_server.py::test_strange_case_ids_are_refused[C-1;rm -rf] PASSED [ 29%]
+tests/test_server.py::test_strange_case_ids_are_refused[] PASSED         [ 32%]
+tests/test_server.py::test_strange_case_ids_are_refused[C-00000001] PASSED [ 35%]
+tests/test_server.py::test_strange_case_ids_are_refused[DROP TABLE] PASSED [ 37%]
+tests/test_server.py::test_bad_case_values_are_explained[changes0-0 to 100] PASSED [ 40%]
+tests/test_server.py::test_bad_case_values_are_explained[changes1-LIKELY SCAM, SUSPICIOUS or LOOKS SAFE] PASSED [ 43%]
+tests/test_server.py::test_bad_case_values_are_explained[changes2-title] PASSED [ 45%]
+tests/test_server.py::test_wrong_argument_type_is_rejected_by_the_schema PASSED [ 48%]
+tests/test_server.py::test_unsupported_domain_ending_says_do_not_retry PASSED [ 51%]
+tests/test_server.py::test_empty_message_is_explained PASSED             [ 54%]
+tests/test_server.py::test_private_network_links_are_not_followed PASSED [ 56%]
+tests/test_server.py::test_broken_case_file_is_backed_up_not_crashed PASSED [ 59%]
+tests/test_server.py::test_parallel_writes_do_not_lose_cases PASSED      [ 62%]
+tests/test_server.py::test_lookalike_domains[onlinesbi-kyc-verify.in-lookalike-SBI] PASSED [ 64%]
+tests/test_server.py::test_lookalike_domains[hdfcbnak.com-lookalike-HDFC Bank] PASSED [ 67%]
+tests/test_server.py::test_lookalike_domains[amaz0n.in-lookalike-Amazon] PASSED [ 70%]
+tests/test_server.py::test_lookalike_domains[xn--pple-43d.com-lookalike-None] PASSED [ 72%]
+tests/test_server.py::test_lookalike_domains[github.com-official-GitHub] PASSED [ 75%]
+tests/test_server.py::test_lookalike_domains[mail.google.com-official-Google] PASSED [ 78%]
+tests/test_server.py::test_lookalike_domains[example.org-no_brand_match-None] PASSED [ 81%]
+tests/test_server.py::test_analyze_message_finds_the_scam_signals PASSED [ 83%]
+tests/test_server.py::test_risk_score_is_fixed_and_explained PASSED      [ 86%]
+tests/test_ui_server.py::test_dashboard_tool_is_an_mcp_app PASSED        [ 89%]
+tests/test_ui_server.py::test_dashboard_returns_prefab_ui_and_a_summary PASSED [ 91%]
+tests/test_ui_server.py::test_empty_store_shows_a_friendly_message PASSED [ 94%]
+tests/test_ui_server.py::test_http_requests_without_a_valid_token_get_401 PASSED [ 97%]
+tests/test_ui_server.py::test_dashboard_page_and_buttons PASSED          [100%]
+
+============================= 37 passed in 2.95s ==============================

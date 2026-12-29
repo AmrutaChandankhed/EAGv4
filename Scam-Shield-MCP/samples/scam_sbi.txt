@@ -1,0 +1,14 @@
+From: "SBI Alerts" <alerts@sbi-kyc-alerts.com>
+Subject: URGENT: Your SBI account will be blocked within 24 hours
+
+Dear Customer,
+
+Your KYC details have expired. As per RBI guidelines your account will be BLOCKED within 24 hours.
+To avoid suspension, update your KYC immediately:
+
+https://onlinesbi-kyc-verify.in/login
+
+You will need your Customer ID, password and the OTP sent to your phone.
+
+Regards,
+SBI KYC Team
