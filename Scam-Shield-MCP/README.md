@@ -202,3 +202,61 @@ call **1930**.
 - `checks.py` — scam checks and risk-score calculation.
 - `cases.py` — local case storage.
 - `start.py` — starts and stops both servers.
+
+## Architecture and flow (in plain English)
+
+Think of the **agent** as a coordinator: it asks Gemini what to do next, then uses an MCP **client** to carry out
+that action by talking to the MCP server that provides the needed tool. Results travel back to Gemini, which may
+choose another tool. The client is the messenger; it is not another AI.
+
+```text
+ YOU
+ "Check this message, save a case, and show the dashboard"
+   |
+   v
+ AGENT (agent.py) <------------------------------> GEMINI (LLM)
+   |         sends the message and tool results      |
+   |         receives the next tool choice           |
+   |                                                  |
+   | uses MCP client to send tool requests            |
+   | and receive tool results                         |
+   |                                                  |
+   +----> CASE MCP SERVER (server.py)                 |
+   |       * inspect message                          |
+   |       * check domain information on the internet |
+   |       * calculate risk score                     |
+   |       * create/read/update/delete case records   |
+   |                    |                             |
+   |                    +--> data/cases.json          |
+   |                                                  |
+   +----> UI MCP SERVER (ui_server.py)                 |
+           * prepares the Prefab dashboard            |
+                        |                             |
+                        +--> browser dashboard        |
+                             /dashboard                |
+                             or an MCP host that       |
+                             supports MCP Apps        |
+
+ TOOL RESULTS go back through the agent to GEMINI.
+ GEMINI chooses the next step; the agent runs it and
+ eventually shows you the verdict.
+```
+
+### One sample run, step by step
+
+1. You run `python agent.py samples/scam_sbi.txt`. The agent reads the sample text.
+2. The agent's MCP clients ask both MCP servers which tools they provide. Gemini receives those tool
+   descriptions along with your request and the message.
+3. Gemini asks the agent to call `analyze_message`. The agent sends that request through its MCP client to
+   `server.py`; the tool returns sender details, links, and warning signs.
+4. Gemini may choose `check_domain_age`. The case server checks the domain using live registry data and returns
+   what it found.
+5. Gemini asks for `calculate_risk_score`; the Python tool calculates a score from the evidence.
+6. As an analyst, Gemini can ask the agent to call `create_case`. The case server writes the summary to
+   `data/cases.json`. A reader cannot create or change cases.
+7. Gemini asks for `show_dashboard`. The agent calls the UI server, then opens the standalone dashboard in your
+   browser. The dashboard displays the saved case.
+8. Gemini gives the agent a final summary, which the agent prints in the terminal.
+
+The human stays in control: you choose the prompt and role; an analyst must unlock dashboard status buttons to
+report or close a case; and deleting a case requires you to approve or refuse the request in the terminal.
