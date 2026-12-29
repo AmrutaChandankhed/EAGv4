@@ -79,9 +79,16 @@ def test_http_requests_without_a_valid_token_get_401():
 
 def test_browser_dashboard_requires_analyst_unlock_to_update():
     web = TestClient(ui_server.mcp.http_app(), base_url=ui_server.BASE_URL)
-    page = web.get("/dashboard")
+    page = web.get("/dashboard?role=analyst")
     assert page.status_code == 200 and "Fake SBI KYC email" in page.text
     assert ui_server.UI_KEY not in page.text and "Mark reported" not in page.text
+    assert "Analyst token" in page.text
+
+    reader_page = web.get("/dashboard?role=reader")
+    assert reader_page.status_code == 200
+    assert "Reader view" in reader_page.text
+    assert "Analyst token" not in reader_page.text
+    assert ui_server.UI_KEY not in reader_page.text and "Mark reported" not in reader_page.text
 
     reader_token = next(token for token, claims in ui_server.TOKENS.items() if claims["client_id"] == "reader")
     rejected = web.post(

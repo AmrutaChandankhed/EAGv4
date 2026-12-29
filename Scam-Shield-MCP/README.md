@@ -160,6 +160,9 @@ and the raw token is not stored in the browser. Use **Lock analyst controls** to
 host, the embedded dashboard shows status buttons only for an analyst connection. Readers can view cases but
 cannot change them.
 
+The browser link opened by the agent includes the active role. Reader runs open
+`http://127.0.0.1:8001/dashboard?role=reader`, which shows a read-only Reader view without the Analyst token box.
+
 You can also update a case from the terminal using the analyst role:
 
 ```powershell

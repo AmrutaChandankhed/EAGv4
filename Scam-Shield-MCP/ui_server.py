@@ -86,22 +86,32 @@ def show_dashboard() -> ToolResult:
 
 @mcp.custom_route("/dashboard", methods=["GET"])
 async def dashboard_page(request: Request) -> HTMLResponse:
-    can_update = has_analyst_session(request)
-    panel = (
-        '<aside class="scam-shield-access"><strong>Analyst controls unlocked</strong>'
-        '<form method="post" action="/api/dashboard/lock">'
-        '<button type="submit">Lock analyst controls</button></form></aside>'
-        if can_update else
-        '<aside class="scam-shield-access"><strong>Analyst access</strong>'
-        '<p>Enter the analyst token to enable case status buttons. Reader tokens are view-only.</p>'
-        '<form method="post" action="/api/dashboard/unlock">'
-        '<label for="analyst-token">Analyst token</label> '
-        '<input id="analyst-token" name="analyst_token" type="password" required autocomplete="current-password"> '
-        '<button type="submit">Unlock controls</button></form>'
-        '<p class="scam-shield-error" role="alert">'
-        + ("Invalid analyst token." if request.query_params.get("unlock") == "failed" else "")
-        + "</p></aside>"
-    )
+    role = request.query_params.get("role", "analyst")
+    is_reader = role == "reader"
+    can_update = not is_reader and has_analyst_session(request)
+    if is_reader:
+        panel = (
+            '<aside class="scam-shield-access"><strong>Reader view</strong>'
+            '<p>This dashboard is read-only. Analyst role required to change cases.</p></aside>'
+        )
+    elif can_update:
+        panel = (
+            '<aside class="scam-shield-access"><strong>Analyst controls unlocked</strong>'
+            '<form method="post" action="/api/dashboard/lock">'
+            '<button type="submit">Lock analyst controls</button></form></aside>'
+        )
+    else:
+        panel = (
+            '<aside class="scam-shield-access"><strong>Analyst access</strong>'
+            '<p>Enter the analyst token to enable case status buttons. Reader tokens are view-only.</p>'
+            '<form method="post" action="/api/dashboard/unlock">'
+            '<label for="analyst-token">Analyst token</label> '
+            '<input id="analyst-token" name="analyst_token" type="password" required autocomplete="current-password"> '
+            '<button type="submit">Unlock controls</button></form>'
+            '<p class="scam-shield-error" role="alert">'
+            + ("Invalid analyst token." if request.query_params.get("unlock") == "failed" else "")
+            + "</p></aside>"
+        )
     html = current_dashboard(can_update=can_update).html()
     return HTMLResponse(html.replace("<body>", f"<body>{panel}", 1))
 

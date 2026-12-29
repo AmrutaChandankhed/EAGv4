@@ -267,7 +267,7 @@ async def run_agent(log: dict, preset_answer: str | None, open_browser: bool) ->
             print(f"    {'❌' if is_error else '✅'} {text[:300]}")
 
             if name == "show_dashboard" and not is_error and open_browser:
-                webbrowser.open(UI_URL.rsplit("/mcp", 1)[0] + "/dashboard")
+                webbrowser.open(UI_URL.rsplit("/mcp", 1)[0] + f"/dashboard?role={role}")
             log["steps"].append({"step": step, "type": "tool_call", "llm_reply": reply, "tool": name,
                                  "arguments": arguments, "is_error": is_error, "result": text, "seconds": seconds})
             label = "Tool error" if is_error else "Tool result"
