@@ -164,7 +164,9 @@ def analyze_message(text: str) -> dict:
     match = SENDER_RE.search(text)
     if match:
         name, email = match.group(1).strip(), match.group(2).lower()
-        claimed = next((b for b, (_, words) in BRANDS.items() if any(w in re.findall(r"[a-z0-9]+", name.lower()) for w in words)), None)
+        parts = re.findall(r"[a-z0-9]+", name.lower())
+        parts += [a + b for a, b in zip(parts, parts[1:])]   # also join neighbours: 'india post' -> 'indiapost'
+        claimed = next((b for b, (_, words) in BRANDS.items() if any(w in parts for w in words)), None)
         sender = {"name": name, "email": email, "domain": email.split("@")[1],
                   "claims_brand": claimed,
                   "address_is_official": (main_domain(email.split("@")[1]) in BRANDS[claimed][0]) if claimed else None}

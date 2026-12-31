@@ -106,6 +106,18 @@ def test_crud_round_trip():
     assert call("list_cases").data == []
 
 
+@pytest.mark.parametrize("name, brand", [
+    ("India Post Delivery", "India Post"),
+    ("Axis Bank", "Axis Bank"),
+    ("SBI Alerts", "SBI"),
+    ("Miss Bina", None),          # 'missbina' contains 'sbi', but this is not a bank
+])
+def test_sender_brand_is_found_when_written_with_a_space(name, brand):
+    sender = checks.analyze_message(f'From: "{name}" <someone@example.com>\nHello')["sender"]
+    assert sender["claims_brand"] == brand
+    assert sender["address_is_official"] is (False if brand else None)
+
+
 def test_ids_keep_counting_after_a_delete():
     new_case(), new_case()
     call("delete_case", {"case_id": "C-001"}, approve=True)

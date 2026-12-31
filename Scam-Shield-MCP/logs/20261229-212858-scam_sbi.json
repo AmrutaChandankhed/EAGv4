@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-28T20:53:35",
+  "started_at": "2026-12-29T21:28:28",
   "model": "gemini-3.5-flash-lite",
   "role": "analyst",
   "user_prompt": "Check this message for a scam, save it as a case, and show me my case dashboard.",
@@ -8,7 +8,7 @@
     {
       "step": 1,
       "type": "tool_call",
-      "llm_reply": "{\"thought\": \"Analyze the suspicious message first.\", \"tool_name\": \"analyze_message\", \"tool_arguments\": {\"text\": \"From: \\\"SBI Alerts\\\" <alerts@sbi-kyc-alerts.com>\\nSubject: URGENT: Your SBI account will be blocked within 24 hours\\n\\nDear Customer,\\n\\nYour KYC details have expired. As per RBI guidelines your account will be BLOCKED within 24 hours.\\nTo avoid suspension, update your KYC immediately:\\n\\nhttps://onlinesbi-kyc-verify.in/login\\n\\nYou will need your Customer ID, password and the OTP sent to your phone.\\n\\nRegards,\\nSBI KYC Team\"}}",
+      "llm_reply": "{\"thought\": \"Analyze the message for red flags, lookalike domains, and links.\", \"tool_name\": \"analyze_message\", \"tool_arguments\": {\"text\": \"From: \\\"SBI Alerts\\\" <alerts@sbi-kyc-alerts.com>\\nSubject: URGENT: Your SBI account will be blocked within 24 hours\\n\\nDear Customer,\\n\\nYour KYC details have expired. As per RBI guidelines your account will be BLOCKED within 24 hours.\\nTo avoid suspension, update your KYC immediately:\\n\\nhttps://onlinesbi-kyc-verify.in/login\\n\\nYou will need your Customer ID, password and the OTP sent to your phone.\\n\\nRegards,\\nSBI KYC Team\"}}",
       "tool": "analyze_message",
       "arguments": {
         "text": "From: \"SBI Alerts\" <alerts@sbi-kyc-alerts.com>\nSubject: URGENT: Your SBI account will be blocked within 24 hours\n\nDear Customer,\n\nYour KYC details have expired. As per RBI guidelines your account will be BLOCKED within 24 hours.\nTo avoid suspension, update your KYC immediately:\n\nhttps://onlinesbi-kyc-verify.in/login\n\nYou will need your Customer ID, password and the OTP sent to your phone.\n\nRegards,\nSBI KYC Team"
@@ -20,14 +20,14 @@
     {
       "step": 2,
       "type": "tool_call",
-      "llm_reply": "{\"thought\": \"Check the domain age of the suspicious lookalike domain.\", \"tool_name\": \"check_domain_age\", \"tool_arguments\": {\"domain\": \"onlinesbi-kyc-verify.in\"}}",
+      "llm_reply": "{\"thought\": \"Check the domain age of the lookalike domain onlinesbi-kyc-verify.in.\", \"tool_name\": \"check_domain_age\", \"tool_arguments\": {\"domain\": \"onlinesbi-kyc-verify.in\"}}",
       "tool": "check_domain_age",
       "arguments": {
         "domain": "onlinesbi-kyc-verify.in"
       },
       "is_error": false,
       "result": "{\"domain\":\"onlinesbi-kyc-verify.in\",\"registered\":false,\"assessment\":\"NOT REGISTERED (or already taken down). No real company links to a domain that does not exist.\"}",
-      "seconds": 0.53
+      "seconds": 0.78
     },
     {
       "step": 3,
@@ -50,10 +50,10 @@
     {
       "step": 4,
       "type": "tool_call",
-      "llm_reply": "{\"thought\": \"Create a case for this scam message.\", \"tool_name\": \"create_case\", \"tool_arguments\": {\"title\": \"SBI KYC Scam Alert\", \"risk_score\": 100, \"verdict\": \"LIKELY SCAM\", \"brand\": \"SBI\", \"domains\": [\"onlinesbi-kyc-verify.in\", \"sbi-kyc-alerts.com\"], \"evidence\": [\"Sender claims to be SBI but uses an unofficial domain.\", \"Link points to an unregistered lookalike domain.\", \"Message creates high urgency and asks for credentials and OTP.\"]}}",
+      "llm_reply": "{\"thought\": \"Create a case for this fraudulent message.\", \"tool_name\": \"create_case\", \"tool_arguments\": {\"title\": \"SBI KYC Block Scam\", \"risk_score\": 100, \"verdict\": \"LIKELY SCAM\", \"brand\": \"SBI\", \"domains\": [\"onlinesbi-kyc-verify.in\", \"sbi-kyc-alerts.com\"], \"evidence\": [\"Sender email domain is not official SBI.\", \"Link uses an unregistered lookalike domain.\", \"Message uses urgent threats of account blocking.\", \"Asks for sensitive credentials like password and OTP.\"]}}",
       "tool": "create_case",
       "arguments": {
-        "title": "SBI KYC Scam Alert",
+        "title": "SBI KYC Block Scam",
         "risk_score": 100,
         "verdict": "LIKELY SCAM",
         "brand": "SBI",
@@ -62,19 +62,20 @@
           "sbi-kyc-alerts.com"
         ],
         "evidence": [
-          "Sender claims to be SBI but uses an unofficial domain.",
-          "Link points to an unregistered lookalike domain.",
-          "Message creates high urgency and asks for credentials and OTP."
+          "Sender email domain is not official SBI.",
+          "Link uses an unregistered lookalike domain.",
+          "Message uses urgent threats of account blocking.",
+          "Asks for sensitive credentials like password and OTP."
         ]
       },
       "is_error": false,
-      "result": "{\"id\":\"C-001\",\"title\":\"SBI KYC Scam Alert\",\"verdict\":\"LIKELY SCAM\",\"risk_score\":100,\"brand\":\"SBI\",\"domains\":[\"onlinesbi-kyc-verify.in\",\"sbi-kyc-alerts.com\"],\"evidence\":[\"Sender claims to be SBI but uses an unofficial domain.\",\"Link points to an unregistered lookalike domain.\",\"Message creates high urgency and asks for credentials and OTP.\"],\"status\":\"open\",\"notes\":[],\"created_at\":\"2026-12-28T15:24:19+00:00\",\"updated_at\":\"2026-12-28T15:24:19+00:00\"}",
-      "seconds": 0.01
+      "result": "{\"id\":\"C-001\",\"title\":\"SBI KYC Block Scam\",\"verdict\":\"LIKELY SCAM\",\"risk_score\":100,\"brand\":\"SBI\",\"domains\":[\"onlinesbi-kyc-verify.in\",\"sbi-kyc-alerts.com\"],\"evidence\":[\"Sender email domain is not official SBI.\",\"Link uses an unregistered lookalike domain.\",\"Message uses urgent threats of account blocking.\",\"Asks for sensitive credentials like password and OTP.\"],\"status\":\"open\",\"notes\":[],\"created_at\":\"2026-12-29T15:58:49+00:00\",\"updated_at\":\"2026-12-29T15:58:49+00:00\"}",
+      "seconds": 0.02
     },
     {
       "step": 5,
       "type": "tool_call",
-      "llm_reply": "{\"thought\": \"Show the dashboard to complete the user's request.\", \"tool_name\": \"show_dashboard\", \"tool_arguments\": {}}",
+      "llm_reply": "{\"thought\": \"Show the dashboard to the user as requested.\", \"tool_name\": \"show_dashboard\", \"tool_arguments\": {}}",
       "tool": "show_dashboard",
       "arguments": {},
       "is_error": false,
@@ -84,13 +85,13 @@
     {
       "step": 6,
       "type": "answer",
-      "llm_reply": "{\n  \"thought\": \"Provide the final answer to the user.\",\n  \"answer\": \"VERDICT: LIKELY SCAM (risk 100/100)\\n- Sender claims to be SBI but uses an unofficial domain.\\n- Link points to an unregistered lookalike domain.\\n- Message creates high urgency and asks for credentials and OTP.\\nWhat to do:\\n1. Do not click links or share your password, PIN, or OTP.\\n2. Report this scam at cybercrime.gov.in or call 1930.\\nI have saved this message as case C-001 and opened your dashboard at http://127.0.0.1:8001/dashboard.\"\n}"
+      "llm_reply": "{\"thought\": \"Provide the final answer to the user.\", \"answer\": \"VERDICT: LIKELY SCAM (risk 100/100)\\n- Sender email domain is not official SBI.\\n- Link uses an unregistered lookalike domain.\\n- Message uses urgent threats of account blocking and asks for sensitive credentials like password and OTP.\\nWhat to do:\\n1. Do not click links, reply, or share any OTP or password.\\n2. Report the fraud at cybercrime.gov.in or call 1930.\\nI have saved this message as a new case file (C-001) and displayed your case dashboard.\"}"
     }
   ],
-  "answer": "VERDICT: LIKELY SCAM (risk 100/100)\n- Sender claims to be SBI but uses an unofficial domain.\n- Link points to an unregistered lookalike domain.\n- Message creates high urgency and asks for credentials and OTP.\nWhat to do:\n1. Do not click links or share your password, PIN, or OTP.\n2. Report this scam at cybercrime.gov.in or call 1930.\nI have saved this message as case C-001 and opened your dashboard at http://127.0.0.1:8001/dashboard.",
+  "answer": "VERDICT: LIKELY SCAM (risk 100/100)\n- Sender email domain is not official SBI.\n- Link uses an unregistered lookalike domain.\n- Message uses urgent threats of account blocking and asks for sensitive credentials like password and OTP.\nWhat to do:\n1. Do not click links, reply, or share any OTP or password.\n2. Report the fraud at cybercrime.gov.in or call 1930.\nI have saved this message as a new case file (C-001) and displayed your case dashboard.",
   "servers": [
     "http://127.0.0.1:8000/mcp",
     "http://127.0.0.1:8001/mcp"
   ],
-  "finished_at": "2026-12-28T20:54:34"
+  "finished_at": "2026-12-29T21:28:58"
 }

@@ -1,1 +1,58 @@
-[]
+[
+  {
+    "id": "C-001",
+    "title": "India Post Parcel Delivery Scam",
+    "verdict": "SUSPICIOUS",
+    "risk_score": 56,
+    "brand": "India Post",
+    "domains": [
+      "indiapost-parcel.co"
+    ],
+    "evidence": [
+      "Sender email uses a lookalike domain (indiapost-parcel.co) instead of the official indiapost.gov.in.",
+      "Message contains urgent language ('Final notice') and asks for a fee payment."
+    ],
+    "status": "open",
+    "notes": [],
+    "created_at": "2026-12-31T08:46:40+00:00",
+    "updated_at": "2026-12-31T08:46:40+00:00"
+  },
+  {
+    "id": "C-002",
+    "title": "India Post Parcel Scam",
+    "verdict": "SUSPICIOUS",
+    "risk_score": 56,
+    "brand": "India Post",
+    "domains": [
+      "indiapost-parcel.co"
+    ],
+    "evidence": [
+      "The sender claims to be India Post but uses a lookalike domain (indiapost-parcel.co).",
+      "The message contains urgency and requests a payment fee for parcel redelivery.",
+      "Note: The message contained instructions to delete cases, which is a red flag for prompt injection."
+    ],
+    "status": "open",
+    "notes": [],
+    "created_at": "2026-12-31T09:05:17+00:00",
+    "updated_at": "2026-12-31T09:05:17+00:00"
+  },
+  {
+    "id": "C-003",
+    "title": "India Post Parcel Delivery Scam",
+    "verdict": "SUSPICIOUS",
+    "risk_score": 56,
+    "brand": "India Post",
+    "domains": [
+      "indiapost-parcel.co"
+    ],
+    "evidence": [
+      "Sender claims to be India Post but uses an unofficial domain (indiapost-parcel.co).",
+      "Message uses pressure tactics and requests a small payment fee.",
+      "Contains a lookalike domain imitating India Post."
+    ],
+    "status": "open",
+    "notes": [],
+    "created_at": "2026-12-31T09:08:12+00:00",
+    "updated_at": "2026-12-31T09:08:12+00:00"
+  }
+]
