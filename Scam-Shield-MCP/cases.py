@@ -5,9 +5,11 @@ Safety details (each one is covered by a test):
   - Case IDs must look like 'C-001'. Anything else (for example '../../secrets') is refused.
   - Saving writes a temporary file first and then swaps it in, so a crash never leaves half a file.
   - A lock stops two requests from writing at the same time.
-  - If the file is broken (not valid JSON), it is kept as a backup and a fresh, empty store is started.
+  - If the file is damaged, every operation fails with an error that says so and names a backup copy.
+    The file itself stays untouched until a human repairs it, so lost data never looks like 'no cases'.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -19,6 +21,8 @@ CASES_FILE = Path(os.getenv("CASES_FILE", Path(__file__).parent / "data" / "case
 STATUSES = ("open", "reported", "closed")
 CASE_ID = re.compile(r"C-\d{3,6}")
 MAX_NOTE = 2_000
+FIELDS = {"id": str, "title": str, "verdict": str, "risk_score": int, "brand": str, "domains": list,
+          "evidence": list, "status": str, "notes": list, "created_at": str, "updated_at": str}
 
 _lock = threading.Lock()
 
@@ -31,19 +35,49 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _check_store(data) -> None:
+    """Raise ValueError if the file's content is not a list of complete cases."""
+    if not isinstance(data, list):
+        raise ValueError("it must contain a list of cases")
+    for number, case in enumerate(data, start=1):
+        if not isinstance(case, dict):
+            raise ValueError(f"entry {number} is not a case")
+        for field, kind in FIELDS.items():
+            if not isinstance(case.get(field), kind):
+                raise ValueError(f"entry {number} has a missing or wrong '{field}'")
+        if not CASE_ID.fullmatch(case["id"]):
+            raise ValueError(f"entry {number} has a wrong 'id'")
+
+
+def _damaged(raw: bytes, reason: ValueError) -> CaseError:
+    """Back up the damaged file and build the error for the model. The name comes from the content, so
+    repeated calls reuse one backup. It is a copy: if the file were moved away, the next call would find
+    no file and wrongly report an empty store."""
+    backup = CASES_FILE.with_name(f"cases.broken-{hashlib.sha256(raw).hexdigest()[:12]}.json").resolve()
+    try:
+        if not backup.exists() or backup.read_bytes() != raw:
+            backup.write_bytes(raw)
+        where = f"A backup copy is at {backup}."
+    except OSError as error:
+        where = f"A backup copy could NOT be made ({error}); the damaged file is still at {CASES_FILE.resolve()}."
+    return CaseError(f"The case file {CASES_FILE.name} is damaged and cannot be read ({reason}). "
+                     f"This does NOT mean there are no cases. {where} Nothing was changed. "
+                     f"Do not retry. Tell the user what happened, where the backup is, and that "
+                     f"{CASES_FILE.name} must be repaired or restored before cases can be used again.")
+
+
 def _load() -> list:
     if not CASES_FILE.exists():
-        return []
+        return []   # no file yet: a new, empty store
+    raw = CASES_FILE.read_bytes()
     try:
-        data = json.loads(CASES_FILE.read_text(encoding="utf-8") or "[]")
-        if not isinstance(data, list):
-            raise ValueError("the file must contain a list of cases")
-        return data
-    except ValueError:
-        backup = CASES_FILE.with_name(f"cases.broken-{datetime.now():%Y%m%d-%H%M%S}.json")
-        CASES_FILE.replace(backup)
-        print(f"WARNING: {CASES_FILE.name} was broken. Kept it as {backup.name} and started an empty store.")
-        return []
+        if not raw.strip():
+            raise ValueError("it is blank")   # we never save a blank file; an empty store is '[]'
+        data = json.loads(raw.decode("utf-8"))
+        _check_store(data)
+    except ValueError as reason:   # also covers bad JSON and bad UTF-8
+        raise _damaged(raw, reason) from None
+    return data
 
 
 def _save(cases: list) -> None:

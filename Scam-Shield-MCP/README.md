@@ -197,6 +197,18 @@ Do not put messages in this project or send them to Gemini unless you are allowe
 a learning demo, not a replacement for your bank's advice. In India, report fraud at **cybercrime.gov.in** or
 call **1930**.
 
+## If the case file is damaged
+
+If `data/cases.json` cannot be read, the case tools and the dashboard return an error that says what happened and
+where the backup is (`data/cases.broken-<id>.json`). They never show an empty list instead, and they do not
+change the damaged file. Message checks still work. To fix it:
+
+1. Open `data/cases.json` and repair the problem named in the error, or replace the file with a good older copy.
+2. Ask the agent to list the cases again. No restart is needed.
+
+The backup is an exact copy of the damaged file, so nothing is lost if a repair goes wrong. Delete `cases.json`
+only if you really want to start with no cases.
+
 ## Main files
 
 - `agent.py` — Gemini agent that connects to both MCP servers.

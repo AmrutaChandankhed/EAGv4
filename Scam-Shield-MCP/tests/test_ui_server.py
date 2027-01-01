@@ -71,6 +71,16 @@ def test_empty_store_shows_a_friendly_message():
     assert "No cases yet" in json.dumps(result.structured_content)
 
 
+def test_damaged_case_file_is_shown_as_an_error():
+    cases.CASES_FILE.write_text("{ this is not json", encoding="utf-8")
+    result = run(lambda client: client.call_tool("show_dashboard", {}, raise_on_error=False))
+    assert result.is_error and "damaged" in result.content[0].text and "cases.broken-" in result.content[0].text
+
+    page = TestClient(ui_server.mcp.http_app(), base_url=ui_server.BASE_URL).get("/dashboard")
+    assert page.status_code == 500 and "damaged" in page.text and "cases.broken-" in page.text
+    assert "No cases yet" not in page.text
+
+
 def test_http_requests_without_a_valid_token_get_401():
     with TestClient(ui_server.mcp.http_app()) as web:
         assert web.post("/mcp", json={}).status_code == 401

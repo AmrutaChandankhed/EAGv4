@@ -17,11 +17,13 @@ import os
 import secrets
 import sys
 import time
+from html import escape
 from urllib.parse import parse_qs
 
 import mcp.types as mt
 from dotenv import load_dotenv
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
 from fastmcp.server.dependencies import get_access_token
 from fastmcp.tools import ToolResult
@@ -70,7 +72,10 @@ def current_dashboard(*, can_update: bool = False) -> PrefabApp:
 @mcp.tool(app=True, annotations=mt.ToolAnnotations(read_only_hint=True))
 def show_dashboard() -> ToolResult:
     """Show the user the case dashboard: risk gauges, the evidence, all cases and charts."""
-    all_cases = cases.list_cases()
+    try:
+        all_cases = cases.list_cases()
+    except cases.CaseError as error:
+        raise ToolError(str(error)) from None
     summary = (f"Dashboard shown with {len(all_cases)} cases "
                f"({sum(c['status'] == 'open' for c in all_cases)} open). It is open at {BASE_URL}/dashboard.")
     # content = what the LLM reads; structured_content = the UI that the host (or browser tab) draws
@@ -112,7 +117,11 @@ async def dashboard_page(request: Request) -> HTMLResponse:
             + ("Invalid analyst token." if request.query_params.get("unlock") == "failed" else "")
             + "</p></aside>"
         )
-    html = current_dashboard(can_update=can_update).html()
+    try:
+        html = current_dashboard(can_update=can_update).html()
+    except cases.CaseError as error:   # a damaged case file: say so instead of showing an empty dashboard
+        return HTMLResponse(f"<!doctype html><title>Scam Shield - Error</title><h1>Cases cannot be shown</h1>"
+                            f"<p role='alert'>{escape(str(error))}</p>", status_code=500)
     return HTMLResponse(html.replace("<body>", f"<body>{panel}", 1))
 
 

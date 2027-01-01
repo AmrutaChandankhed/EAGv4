@@ -220,11 +220,45 @@ def test_private_network_links_are_not_followed():
 # File safety
 # ---------------------------------------------------------------------------
 
-def test_broken_case_file_is_backed_up_not_crashed(tmp_path):
-    cases.CASES_FILE.write_text("{ this is not json", encoding="utf-8")
+GOOD_CASE = {"id": "C-001", "title": "Fake SBI KYC email", "verdict": "LIKELY SCAM", "risk_score": 95, "brand": "SBI",
+             "domains": [], "evidence": [], "status": "open", "notes": [], "created_at": "x", "updated_at": "x"}
+
+
+@pytest.mark.parametrize("damaged", [
+    b"{ this is not json",
+    b"",                                                       # blank: we never save a file like this
+    b'{"id": "C-001"}',                                        # JSON, but not a list
+    b'[{"id": "C-001"}]',                                      # a case with fields missing
+    b'["C-001"]',
+    b"\xff\xfe[]",                                             # not UTF-8
+])
+def test_damaged_case_file_is_reported_and_never_overwritten(tmp_path, damaged):
+    cases.CASES_FILE.write_bytes(damaged)
+    for tool, arguments in [("list_cases", {}),
+                            ("list_cases", {}),                # the second call must not say "no cases" either
+                            ("read_case", {"case_id": "C-001"}),
+                            ("create_case", {"title": "x", "risk_score": 1, "verdict": "LOOKS SAFE"}),
+                            ("update_case", {"case_id": "C-001", "status": "closed"}),
+                            ("delete_case", {"case_id": "C-001"})]:
+        result = call(tool, arguments, approve=True)
+        assert result.is_error and "damaged" in text(result) and "Do not retry" in text(result)
+        assert not result.approval_asked
+        backups = list(tmp_path.glob("cases.broken-*.json"))
+        assert len(backups) == 1 and str(backups[0].resolve()) in text(result)   # one backup, and its real path
+        assert backups[0].read_bytes() == damaged
+        assert cases.CASES_FILE.read_bytes() == damaged
+
+
+def test_cases_work_again_after_the_file_is_repaired():
+    cases.CASES_FILE.write_text(json.dumps([GOOD_CASE])[:-1], encoding="utf-8")   # the last ']' is missing
+    assert call("list_cases").is_error
+    cases.CASES_FILE.write_text(json.dumps([GOOD_CASE]), encoding="utf-8")
+    assert [c["id"] for c in call("list_cases").data] == ["C-001"]
+    assert new_case().data["id"] == "C-002"
+
+
+def test_missing_case_file_is_a_new_empty_store():
     assert call("list_cases").data == []
-    assert list(tmp_path.glob("cases.broken-*.json"))          # the broken file was kept
-    assert new_case().data["id"] == "C-001"                    # and the store works again
 
 
 def test_parallel_writes_do_not_lose_cases():
